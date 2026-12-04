@@ -1,0 +1,12 @@
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t so-tp2-builder TPE
+      - run: docker run --rm -v "$PWD/TPE:/sources" so-tp2-builder
+      - run: test -s TPE/Image/x64BareBonesImage.qcow2
