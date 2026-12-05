@@ -145,8 +145,8 @@ int filter(int argc, char **argv){
     char * s = argv[0];
     int size = strlen(s) + 1;
     char * dest = malloc(size);
-	filterVowels(dest, s, size);
     if(dest == NULL) return 0;
+	filterVowels(dest, s, size);
     printf("%s\n", dest);
     free(dest);
     free(argv[0]);

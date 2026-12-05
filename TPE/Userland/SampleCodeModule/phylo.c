@@ -193,7 +193,7 @@ int phylo(int argc, char * argv[]){
     int id = *((int *)(argv[0]));
     t_fork * rightFork = (t_fork *)argv[1];
     t_fork * leftFork = (t_fork *)argv[2];
-    free(argv);
+    // argv es de phyloProblem, que lo libera al sacar o reemplazar al filosofo
     while(1){
         sleep(5000);
         sys_wait_semaphore(rightFork->fork);

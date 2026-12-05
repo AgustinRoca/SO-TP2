@@ -64,7 +64,7 @@ int itoa(int value, char* buffer, int base){
 
 	if(value < 0 && base == 10){
 		value =- value;
-		*p = '-';
+		*p++ = '-';
 		digits++;
 	}
 

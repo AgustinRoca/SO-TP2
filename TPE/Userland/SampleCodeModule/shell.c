@@ -58,9 +58,10 @@ void parseCommands(char *buffer, fd_t stdin, fd_t stdout, uint64_t * currentFdAv
         buffer++;
     }
 
-    t_mode mode = *(buffer - 1) == '&' ? S_M_BACKGROUND : S_M_FOREGROUND;
+    t_mode mode = (buffer > start && *(buffer - 1) == '&') ? S_M_BACKGROUND : S_M_FOREGROUND;
     if (mode == S_M_BACKGROUND) {
         *(buffer - 1) = '\0';
+        start = trim(start); // "help &" -> "help"
     }
     parse(start, mode, stdin, stdout);
 }
@@ -70,9 +71,10 @@ void parseWithPipe(char *p1, char *p2, fd_t stdin, uint64_t * currentFdAvailable
     while (*(aux)){
         aux++;
     }
-    t_mode mode = *(aux - 1) == '&' ? S_M_BACKGROUND : S_M_FOREGROUND;
+    t_mode mode = (aux > p1 && *(aux - 1) == '&') ? S_M_BACKGROUND : S_M_FOREGROUND;
     if (mode == S_M_BACKGROUND) {
         *(aux - 1) = '\0';
+        p1 = trim(p1);
     }
     (*currentFdAvailable)++;
     parse(p1, mode, stdin, (*currentFdAvailable) - 1);
@@ -110,7 +112,7 @@ int parse(char* input, t_mode mode, fd_t stdin, fd_t stdout) {
             printf("Not enough memory");
             return 1;
         }
-        argvToSend[0] = malloc(sizeof(input));
+        argvToSend[0] = malloc(strlen(input + 4) + 1);
         if(argvToSend[0] == NULL){
             free(argvToSend);
             printf("Not enough memory");
@@ -128,7 +130,7 @@ int parse(char* input, t_mode mode, fd_t stdin, fd_t stdout) {
             printf("Not enough memory");
             return 1;
         }
-        argvToSend[0] = malloc(sizeof(input));
+        argvToSend[0] = malloc(strlen(input + 7) + 1);
         if(argvToSend[0] == NULL){
             free(argvToSend);
             printf("Not enough memory");
@@ -147,7 +149,10 @@ int parse(char* input, t_mode mode, fd_t stdin, fd_t stdout) {
             return 1;
         }
         if(input[5] == ' '){
-            argvToSend[0] = (char *) atoi(input + 5);
+            char * qty = input + 5;
+            while (*qty == ' ')
+                qty++;
+            argvToSend[0] = (char *) atoi(qty); // atoi devuelve -1 si no es un numero, y phylo lo rechaza
         } else {
             argvToSend[0] = (char *) 3;
         }

@@ -5,8 +5,8 @@ Second assignment (TP2) for Operating Systems (Sistemas Operativos) at ITBA, sec
 A 64-bit kernel for x86-64, built on the course's x64BareBones template (Pure64 bootloader and BMFS). It has two
 interchangeable memory managers (buddy system and free list), a priority scheduler with foreground and background
 processes, semaphores, mutexes, pipes and an interactive shell with built-in programs (`help`, `ps`, `mem`, `kill`,
-`nice`, `block`, `loop`, `cat`, `wc`, `filter`, `sem`, a dining philosophers demo and a snake game, among others).
-The statement is in `Sistemas Operativos.pdf` (Spanish).
+`nice`, `block`, `loop`, `cat`, `wc`, `filter`, `sem` and a dining philosophers demo, `phylo [n]`, among others).
+The group's report is in `Sistemas Operativos.pdf` (Spanish).
 
 Authors: Agustín Roca ([@AgustinRoca](https://github.com/AgustinRoca)), Nicolás Britos
 ([@nicobritos](https://github.com/nicobritos)) and [@igrasso98](https://github.com/igrasso98).
@@ -32,7 +32,8 @@ make all          # buddy memory manager (default)
 make freeList     # free list memory manager instead
 ```
 
-The memory manager is selected by rewriting `Kernel/include/modoMemManager.h`, so that file changes after each build.
+The memory manager is selected by rewriting `Kernel/include/modoMemManager.h`, so that file changes when you switch
+managers; switching also recompiles the memory manager, so no `make clean` is needed.
 
 ## Run
 
@@ -51,9 +52,22 @@ cd TPE
 - `TPE/Toolchain/`: module packer used to build the image.
 - `TPE/Image/`: builds the disk image.
 
+## Known issues
+
+- `|` runs the two commands one after the other. The kernel pipes (`ipc.c`) aren't connected to the shell and don't work.
+- `cat` and `filter` work on their argument (`cat hello`, `filter hello`), not on standard input.
+- The report says a process limit of 20; the code (`MAX_PROC`) allows 200.
+- The buddy tree has room for 6826 nodes, so many small blocks run out of nodes before memory runs out (about 3400
+  blocks of 128 bytes, 425 KiB of the 1 MiB).
+- Memory a process allocates isn't freed when it exits, and syscall arguments aren't validated.
+- `Userland/SampleCodeModule/snake.c` is a snake game that no shell command starts, and `Kernel/tests/` is a
+  commented-out copy of the memory manager, not tests.
+
 ## Status
 
-Finished coursework, not maintained.
+Finished coursework, not maintained. Some bugs were fixed in 2026 (the buddy allocator's node leak, `block`, killed
+processes left in semaphore queues, `phylo` freeing memory twice, and shell parsing of `&`, `phylo n`, `cat` and
+`filter`); see the commit history.
 
 ## License
 

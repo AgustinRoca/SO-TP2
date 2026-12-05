@@ -136,19 +136,21 @@ void printList(listADT list, void(printElement) (void * element)) {
 	}
 }
 
-// Iterator
+// Iterator: currentNodeIterator is the next node to return
 void prepareListIterator(listADT list) {
-	list->currentNodeIterator = list->firstNode;
+	if (list != NULL)
+		list->currentNodeIterator = list->firstNode;
 }
 
 uint8_t hasNextListIterator(listADT list) {
-	
-	return ((list != NULL) && (list->currentNodeIterator != NULL) && (list->currentNodeIterator->next != NULL));
+	return (list != NULL) && (list->currentNodeIterator != NULL);
 }
 
 nodeListADT getNextNodeListIterator(listADT list) {
 	if (!hasNextListIterator(list)) return NULL;
-	return list->currentNodeIterator = list->currentNodeIterator->next;
+	nodeListADT node = list->currentNodeIterator;
+	list->currentNodeIterator = node->next;
+	return node;
 }
 
 // Private

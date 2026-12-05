@@ -15,15 +15,14 @@ all: buddy # por default hace buddy
 
 buddy: buddyAux $(KERNEL)
 
+# El header se reescribe solo si cambia el modo, y entonces se recompila memManager.o (el unico que lo usa)
 buddyAux:
-	sed -i '1d' $(MODO_H)
-	echo '#define MODO_BUDDY' >> $(MODO_H)
+	grep -qx '#define MODO_BUDDY' $(MODO_H) || { echo '#define MODO_BUDDY' > $(MODO_H); rm -f memManager.o; }
 
 freeList: freeListAux $(KERNEL)
 
 freeListAux:
-	sed -i '1d' $(MODO_H)
-	echo '#define MODO_FREE_LIST' >> $(MODO_H)
+	grep -qx '#define MODO_FREE_LIST' $(MODO_H) || { echo '#define MODO_FREE_LIST' > $(MODO_H); rm -f memManager.o; }
 
 $(KERNEL): $(LOADEROBJECT) $(OBJECTS) $(STATICLIBS) $(OBJECTS_ASM)
 	$(LD) $(LDFLAGS) -T kernel.ld -o $(KERNEL) $(LOADEROBJECT) $(OBJECTS) $(OBJECTS_ASM) $(STATICLIBS)

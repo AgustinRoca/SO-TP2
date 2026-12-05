@@ -192,10 +192,12 @@ void lockProcess(pid_t pid, t_stack stackFrame, t_lock_reason lockReason) {
 	setProcessState(getProcessFromNode(processNode), P_LOCKED, lockReason);
 	moveNode(processNode, readyQueue, waitingQueue);
 
-	if (processNode == currentProcessNode) {
-		updateProcessStack(getProcessStackFrame(getProcessFromNode(currentProcessNode)), stackFrame);
-		currentProcessNode = fetchNextNode();
-	}
+	// Only switch processes when the caller locked itself. Dispatching the caller again would copy its old saved
+	// registers over the live ones and send it back to where it was last switched out
+	if (processNode != currentProcessNode) return;
+
+	updateProcessStack(getProcessStackFrame(getProcessFromNode(currentProcessNode)), stackFrame);
+	currentProcessNode = fetchNextNode();
 	if (currentProcessNode != NULL)
 		dispatchProcess(getProcessFromNode(currentProcessNode), stackFrame);
 	else
@@ -215,11 +217,21 @@ void unlockProcess(pid_t pid, t_lock_reason lockReason) {
 	moveNode(processNode, waitingQueue, readyQueue);
 }
 
+// block <pid>: unblocks a process blocked this way, and blocks a ready, running or sleeping one (a sleeping process
+// stays blocked until it is unblocked, and then returns from its sleep). A process waiting for I/O, a semaphore or the
+// foreground is left as it is
 t_state toggleProcessLock(pid_t pid, t_stack stackFrame) {
 	t_state state = getProcessStatePid(pid);
 	if (state == P_LOCKED) {
-		unlockProcess(pid, L_ARBITRARY);
-		state = P_READY;
+		nodeListADT node = getNodePid(pid);
+		t_process process = getProcessFromNode(node);
+		if (getProcessLockReason(process) == L_ARBITRARY) {
+			unlockProcess(pid, L_ARBITRARY);
+			state = P_READY;
+		} else if (getProcessLockReason(process) == L_TIME) {
+			getProcessNodeFromNode(node)->activateOnTicks = 0;
+			setProcessState(process, P_LOCKED, L_ARBITRARY);
+		}
 	} else if (state != P_DEAD && state != P_INVALID) {
 		lockProcess(pid, stackFrame, L_ARBITRARY);
 		state = P_LOCKED;

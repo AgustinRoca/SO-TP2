@@ -66,6 +66,26 @@ void postSemaphore(t_sem * sem){
     }
 }
 
+static int equalsPidElement(void * element, void * pid){
+    return (uint64_t)element == (uint64_t)pid;
+}
+
+// Called by the scheduler when a process is killed: takes it out of every semaphore queue it was waiting in, and gives
+// back the unit its wait took
+void removeProcessFromSemaphores(t_process process){
+    if(semList == NULL)
+        return;
+    void * pid = (void *)getProcessPid(process);
+    for(nodeListADT semNode = getNodeAtIndexList(semList, 0); semNode != NULL; semNode = getNextNodeList(semNode)){
+        t_sem * sem = (t_sem *)getElementList(semNode);
+        nodeListADT waiting;
+        while((waiting = searchNodeList(sem->processes, pid, equalsPidElement)) != NULL){
+            removeNodeList(sem->processes, waiting);
+            (sem->value)++;
+        }
+    }
+}
+
 void prepareSemListIterator(){
     prepareListIterator(semList);
 }

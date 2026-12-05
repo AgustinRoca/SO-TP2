@@ -10,7 +10,7 @@
 #define TREE_ADDRESS ((void *) 0x0000000000050000L)
 #define TREE_END_ADDRESS ((void *) 0x000000000009FFFFL)
 #define TREE_MAX_SIZE ((uint64_t)((uint64_t)TREE_END_ADDRESS - (uint64_t)TREE_ADDRESS)) // 327680
-#define MAX_NODES 8192 // 2^(floor(log2((TREE_MAX_SIZE / sizeof(Node))))    (MAXIMA CANTIDAD DE NODOS QUE ENTRAN ENTRE TREE_ADDRESS Y TREE_END_ADDRESS)
+#define MAX_NODES 8192 // Solo define el bloque minimo; los nodos del arbol que entran son TREE_MAX_NODES (mas abajo)
 #define MIN_BLOCK_SIZE (MEM_SIZE / MAX_NODES) // 128
 
 #define MAX_LIST_NODES 8192  //2^(floor(log2((TREE_MAX_SIZE - sizeof(List))/ sizeof(ListNode)))    (MAXIMA CANTIDAD DE NODOS QUE ENTRAN ENTRE TREE_ADDRESS Y TREE_END_ADDRESS)
@@ -32,6 +32,9 @@ typedef struct Node{ // SI SE CAMBIA, HAY QUE CAMBIAR EL DEFINE DE MAX_NODES
     bool isFull;    // To know if the node is partially full, or entirely full (if empty, then there shouldnt be a node)
 }Node;
 
+// Nodos que entran entre TREE_ADDRESS y TREE_END_ADDRESS (6826 de 48 bytes). Pasarse pisaria la memoria de video (0xA0000)
+#define TREE_MAX_NODES ((0xA0000 - 0x50000) / sizeof(Node))
+
 Node createNode(void * address, uint64_t size, uint64_t pid);
 void * buddyAlloc(uint64_t size, uint64_t pid);
 void * recursiveBuddyAlloc(uint64_t size, uint64_t pid, uint64_t blockSizeWanted, Node * current, uint64_t currentLevelSize);
@@ -39,6 +42,7 @@ void createLeftChild(Node * parent, uint64_t size, uint64_t pid);
 void createRightChild(Node * parent, uint64_t childsBlockSize, uint64_t size, uint64_t pid);
 // void recPrint(Node * node, int depth);
 Node * nextFreeSpaceForNode();
+void releaseNodeSpace(Node * node);
 void pBuddyFree(uint64_t pid, void * address);
 bool pBuddyFreeRec(uint64_t pid, void * address, Node * current);
 void buddyInitializer();
@@ -46,15 +50,17 @@ uint64_t freeMemBuddy();
 uint64_t usedMemBuddy();
 
 Node * root = TREE_ADDRESS;
-bool isOccupiedNodeSpace[MAX_NODES];
+bool isOccupiedNodeSpace[TREE_MAX_NODES];
 uint64_t lastUsedIndex; // Of the isOccupiedNodeSpace array
+uint64_t freeNodeSlots;
 uint64_t memUsed;
 
 
 void buddyInitializer(){
     isOccupiedNodeSpace[0] = TRUE;
     lastUsedIndex = 0;
-    for (uint64_t i = 1; i < MAX_NODES; i++)
+    freeNodeSlots = TREE_MAX_NODES - 1;
+    for (uint64_t i = 1; i < TREE_MAX_NODES; i++)
     {
         isOccupiedNodeSpace[i] = FALSE;
     }
@@ -78,7 +84,13 @@ Node createNode(void * address, uint64_t size, uint64_t pid){
 void * buddyAlloc(uint64_t size, uint64_t pid){
     uint64_t childBlockSize;
     for (childBlockSize = MIN_BLOCK_SIZE; childBlockSize < size; childBlockSize *= 2); // Me fijo cual es la menor potencia de 2 que es mayor al size
-    //return 0x7000000;
+    // Bajar hasta un bloque de childBlockSize crea a lo sumo un nodo por nivel: si no quedan lugares para esos nodos,
+    // no se puede reservar (antes se escribia el nodo en la direccion 0, encima de la IDT)
+    uint64_t levels = 0;
+    for (uint64_t levelSize = MEM_SIZE; levelSize > childBlockSize; levelSize /= 2)
+        levels++;
+    if(freeNodeSlots < levels)
+        return NULL;
     void * ans = recursiveBuddyAlloc(size, pid, childBlockSize, root, MEM_SIZE);
     if(ans != NULL)
         memUsed += childBlockSize;
@@ -135,18 +147,24 @@ void createRightChild(Node * parent, uint64_t parentBlockSize, uint64_t size, ui
 }
 
 Node * nextFreeSpaceForNode(){
-    uint64_t i;
-    for (i = (lastUsedIndex + 1) % MAX_NODES; i != lastUsedIndex; i = (i + 1) % MAX_NODES)
+    for (uint64_t n = 1; n <= TREE_MAX_NODES; n++)
     {
+        uint64_t i = (lastUsedIndex + n) % TREE_MAX_NODES;
         if(isOccupiedNodeSpace[i] == FALSE){
             isOccupiedNodeSpace[i] = TRUE;
+            lastUsedIndex = i;
+            freeNodeSlots--;
             return root + i;
         }
     }
-    if(isOccupiedNodeSpace[i] == FALSE){ // Por si se libero el ultimo espacio reservado
-        return root + i;
-    }
     return NULL;
+}
+
+// Devuelve el lugar de un nodo que se saco del arbol (antes nunca se liberaba y el arbol terminaba pisando la memoria
+// de video y despues la IDT)
+void releaseNodeSpace(Node * node){
+    isOccupiedNodeSpace[node - root] = FALSE;
+    freeNodeSlots++;
 }
 
 void pBuddyFree(uint64_t pid, void * address){
@@ -168,22 +186,26 @@ bool pBuddyFreeRec(uint64_t pid, void * address, Node * current){
 
     if(current->left == NULL){
         if(pBuddyFreeRec(pid, address, current->right)){
+            releaseNodeSpace(current->right);
             current->right = NULL;
             return TRUE;
         }
     }
     if(current->right == NULL){
         if(pBuddyFreeRec(pid, address, current->left)){
+            releaseNodeSpace(current->left);
             current->left = NULL;
             return TRUE;
         }
     }
     if(pBuddyFreeRec(pid, address, current->left) == FALSE){
         if(pBuddyFreeRec(pid, address, current->right)){
+            releaseNodeSpace(current->right);
             current->right = NULL;
         }
     }
     else{
+        releaseNodeSpace(current->left);
         current->left = NULL;
     }
     if(current->isFull){

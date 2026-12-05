@@ -10,6 +10,8 @@
 #include "processHandler.h"
 #include "interruptHelper.h"
 #include "fileManager.h"
+#include "scheduler.h"
+#include "semaphore.h"
 
 extern uint8_t text;
 extern uint8_t rodata;
@@ -56,6 +58,7 @@ int main(){
 
 	initializeMemoryManager();
 	initializeScheduler();
+	setOnProcessKillScheduler(removeProcessFromSemaphores);
 	initializeFileManager();
 	initializeProcessHandler();
 	load_idt();

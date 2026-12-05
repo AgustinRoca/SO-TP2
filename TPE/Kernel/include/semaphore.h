@@ -16,6 +16,7 @@ void closeSem(t_sem * sem);
 
 void waitSemaphore(t_sem * sem, uint64_t pid, t_stack currentProcessStackFrame);
 void postSemaphore(t_sem * sem);
+void removeProcessFromSemaphores(t_process process);
 
 char * semListString();
 
